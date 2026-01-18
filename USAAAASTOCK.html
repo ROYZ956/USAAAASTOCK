@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Tracker Pro</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; background-color: #f4f7f6; color: #333; }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2 { margin-top: 0; color: #2c3e50; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        table { border-collapse: collapse; width: 100%; margin-top: 20px; font-size: 14px; }
+        th, td { border: 1px solid #e0e0e0; padding: 12px 8px; text-align: center; }
+        th { background-color: #f8f9fa; color: #666; font-weight: 600; }
+        .group-header { background-color: #34495e; color: white; }
+        .group-header th { background-color: #34495e; color: white; border: 1px solid #2c3e50; }
+        .date-col { font-weight: bold; background-color: #fdfdfd; width: 100px; }
+        .up { color: #eb4d4b; font-weight: bold; } /* 漲：紅 */
+        .down { color: #2ecc71; font-weight: bold; } /* 跌：綠 */
+        .loading { color: #95a5a6; font-style: italic; }
+        .refresh-btn { background: #3498db; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; float: right; }
+        .refresh-btn:hover { background: #2980b9; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <button class="refresh-btn" onclick="updatePrices()">🔄 更新現價</button>
+    <h2>投資組合表現追蹤</h2>
+
+    <table>
+        <thead>
+            <tr class="group-header">
+                <th>分類</th>
+                <th colspan="2">閉著眼睛買</th>
+                <th colspan="2">台灣南波萬</th>
+                <th colspan="3">拚一波起飛</th>
+                <th colspan="3">放著都不怕</th>
+            </tr>
+            <tr>
+                <th>日期 \ 代碼</th>
+                <th>GOOG</th>
+                <th>TSLA</th>
+                <th>NVDA</th>
+                <th>TSM</th>
+                <th>RKLB</th>
+                <th>MU</th>
+                <th>PSLV</th>
+                <th>VOO</th>
+                <th>QQQ</th>
+                <th>TQQQ</th>
+            </tr>
+        </thead>
+        <tbody id="table-body">
+            <tr>
+                <td class="date-col">20251226</td>
+                <td>314.96</td><td>475.19</td><td>190.53</td><td>302.84</td><td>70.65</td><td>284.79</td><td>26.04</td><td>634.84</td><td>623.89</td><td>55.31</td>
+            </tr>
+            <tr id="current-price-row">
+                <td class="date-col">即時現價</td>
+                <td colspan="10" class="loading">正在抓取最新市場價格...</td>
+            </tr>
+        </tbody>
+        <tfoot>
+            <tr id="profit-row">
+                <td class="date-col">累計盈虧</td>
+                <td colspan="10" class="loading">計算中...</td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+<script>
+const stocks = ["GOOG", "TSLA", "NVDA", "TSM", "RKLB", "MU", "PSLV", "VOO", "QQQ", "TQQQ"];
+const initialPrices = [314.96, 475.19, 190.53, 302.84, 70.65, 284.79, 26.04, 634.84, 623.89, 55.31];
+
+async function updatePrices() {
+    const priceRow = document.getElementById('current-price-row');
+    const profitRow = document.getElementById('profit-row');
+    
+    try {
+        // 使用 AllOrigins Proxy 繞過 CORS 限制抓取 Yahoo Finance
+        const currentPrices = await Promise.all(stocks.map(async (symbol) => {
+            const url = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}`;
+            const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`);
+            const json = await res.json();
+            const data = JSON.parse(json.contents);
+            return data.chart.result[0].meta.regularMarketPrice;
+        }));
+
+        // 更新價格列
+        let priceHtml = `<td class="date-col">${new Date().toLocaleDateString()}</td>`;
+        currentPrices.forEach(p => priceHtml += `<td>${p.toFixed(2)}</td>`);
+        priceRow.innerHTML = priceHtml;
+
+        // 更新盈虧列
+        let profitHtml = `<td class="date-col">盈虧 (%)</td>`;
+        currentPrices.forEach((price, i) => {
+            const diff = ((price - initialPrices[i]) / initialPrices[i]) * 100;
+            const className = diff >= 0 ? 'up' : 'down';
+            profitHtml += `<td class="${className}">${diff.toFixed(2)}%</td>`;
+        });
+        profitRow.innerHTML = profitHtml;
+
+    } catch (error) {
+        priceRow.innerHTML = `<td colspan="11" style="color:red">抓取失敗，請稍後再試或檢查網路</td>`;
+        console.error(error);
+    }
+}
+
+// 頁面載入後自動執行
+updatePrices();
+</script>
+
+</body>
+</html>
